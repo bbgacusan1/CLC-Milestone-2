@@ -3,6 +3,7 @@ package edu.gcu.cst339.lab2_chinook_api.user;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,22 +19,27 @@ import edu.gcu.cst339.lab2_chinook_api.user.UserRuleException.Reason;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     /**
      * Creates the service.
      *
      * @param userRepository the user repository
+     * @param passwordEncoder the BCrypt encoder from {@code SecurityConfig}, used to hash
+     *        passwords before they are stored and to check the current password
      */
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /**
      * Registers a self-service account. The role is always USER regardless of
-     * what the caller supplies elsewhere.
+     * what the caller supplies elsewhere. The password is BCrypt-encoded
+     * before it is saved.
      *
      * @param username the requested username
-     * @param password the password
+     * @param password the plain-text password from the form; it is encoded before it is stored
      * @param confirmPassword the password confirmation
      * @return the saved user
      * @throws UserRuleException for blank input, mismatched passwords, or a duplicate username
@@ -48,15 +54,18 @@ public class UserService {
         if (userRepository.existsByUsername(name)) {
             throw new UserRuleException(Reason.DUPLICATE_USERNAME, "Username is already taken");
         }
-        return userRepository.save(new User(name, password));
+        return userRepository.save(new User(name, passwordEncoder.encode(password)));
     }
 
     /**
      * Replaces a user's password and clears the password-change-required flag.
+     * The current password is checked against the stored BCrypt hash with
+     * {@link PasswordEncoder#matches}, and the new password is stored as a
+     * new BCrypt hash.
      *
      * @param username the user changing the password
-     * @param currentPassword the existing password
-     * @param newPassword the new password
+     * @param currentPassword the existing plain-text password, checked against the stored hash
+     * @param newPassword the new plain-text password; it is encoded before it is stored
      * @param confirmPassword the new-password confirmation
      * @throws UserRuleException if the user is unknown, the current password is wrong,
      *         the new password is blank, or the confirmation does not match
@@ -66,14 +75,14 @@ public class UserService {
                                String newPassword, String confirmPassword) {
         User user = userRepository.findByUsername(requireText(username, "Username is required"))
                 .orElseThrow(() -> new UserRuleException(Reason.USER_NOT_FOUND, "User not found"));
-        if (currentPassword == null || !user.getPassword().equals(currentPassword)) {
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new UserRuleException(Reason.INVALID_CURRENT_PASSWORD, "Current password is incorrect");
         }
         requireText(newPassword, "New password is required");
         if (!newPassword.equals(confirmPassword)) {
             throw new UserRuleException(Reason.PASSWORD_MISMATCH, "Passwords do not match");
         }
-        user.setPassword(newPassword);
+        user.setPassword(passwordEncoder.encode(newPassword));
         user.setPasswordChangeRequired(false);
         userRepository.save(user);
     }
@@ -81,9 +90,11 @@ public class UserService {
     /**
      * Creates the initial administrator if the username is unused and no
      * enabled administrator exists. The new account must change its password.
+     * The temporary password is BCrypt-encoded before it is saved.
      *
      * @param username the administrator username
-     * @param temporaryPassword the temporary password, supplied from deployment configuration
+     * @param temporaryPassword the plain-text temporary password from deployment configuration;
+     *        it is encoded before it is stored
      * @return true if the administrator was created, false if bootstrap was skipped
      */
     @Transactional
@@ -94,7 +105,7 @@ public class UserService {
                 || userRepository.countByRoleAndEnabled(Role.ADMIN, true) > 0) {
             return false;
         }
-        User admin = new User(name, temporaryPassword);
+        User admin = new User(name, passwordEncoder.encode(temporaryPassword));
         admin.setRole(Role.ADMIN);
         admin.setPasswordChangeRequired(true);
         userRepository.save(admin);

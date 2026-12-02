@@ -11,8 +11,9 @@ import jakarta.persistence.Table;
 
 /**
  * JPA entity representing an application user stored in the {@code users} table.
- * The password is stored as plain text in Milestone 4 only; Milestone 5
- * replaces this with BCrypt hashing.
+ * The {@code password} field always holds a BCrypt hash, never a plain-text
+ * password. {@code UserService} encodes passwords before creating or updating
+ * a user, and Spring Security compares login attempts against the hash.
  */
 @Entity
 @Table(name = "users")
@@ -47,7 +48,7 @@ public class User {
      * password change required.
      *
      * @param username the unique username
-     * @param password the password (plain text until Milestone 5)
+     * @param password the BCrypt hash of the password (already encoded by the caller)
      */
     public User(String username, String password) {
         this.username = username;
@@ -63,10 +64,18 @@ public class User {
     /** @param username the new username */
     public void setUsername(String username) { this.username = username; }
 
-    /** @return the stored password */
+    /**
+     * Returns the stored BCrypt password hash. Never render or log this value.
+     *
+     * @return the BCrypt password hash
+     */
     public String getPassword() { return password; }
 
-    /** @param password the new password */
+    /**
+     * Replaces the stored password hash.
+     *
+     * @param password the new BCrypt password hash (already encoded by the caller)
+     */
     public void setPassword(String password) { this.password = password; }
 
     /** @return the user's role */

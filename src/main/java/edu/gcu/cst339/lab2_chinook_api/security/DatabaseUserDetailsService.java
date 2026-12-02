@@ -13,7 +13,7 @@ import edu.gcu.cst339.lab2_chinook_api.user.UserRepository;
 /**
  * Bridges the application {@link User} entity to Spring Security. Spring
  * Security calls {@link #loadUserByUsername(String)} during form or HTTP
- * Basic login, then compares the submitted password with the stored one
+ * Basic login, then compares the submitted password with the stored BCrypt hash
  * using the configured {@code PasswordEncoder}.
  *
  * <p>The stored role ({@code USER} or {@code ADMIN}) is granted as an

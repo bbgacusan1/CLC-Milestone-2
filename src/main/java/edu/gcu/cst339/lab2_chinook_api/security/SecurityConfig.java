@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.crypto.password.NoOpPasswordEncoder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -27,6 +27,10 @@ public class SecurityConfig {
     private static final String[] PUBLIC_PATHS = {
             "/", "/login", "/register", "/error", "/index.html", "/favicon.ico"
     };
+
+    /** Creates the configuration. Spring instantiates this class at startup. */
+    public SecurityConfig() {
+    }
 
     /**
      * Builds the security filter chain.
@@ -54,17 +58,15 @@ public class SecurityConfig {
     }
 
     /**
-     * Password encoder used to compare submitted passwords with stored ones.
+     * BCrypt password encoder. Spring Security uses it to check login
+     * passwords, and {@code UserService} uses it to hash passwords before
+     * saving them. Each hash includes a random salt, so hashing the same
+     * password twice gives different strings, but {@code matches} still works.
      *
-     * <p><strong>Temporary:</strong> existing accounts still hold plain-text
-     * passwords, so this story keeps a no-op encoder to let them log in.
-     * User Story 2 replaces this bean with {@code BCryptPasswordEncoder}.</p>
-     *
-     * @return the password encoder
+     * @return the BCrypt password encoder
      */
     @Bean
-    @SuppressWarnings("deprecation")
     public PasswordEncoder passwordEncoder() {
-        return NoOpPasswordEncoder.getInstance();
+        return new BCryptPasswordEncoder();
     }
 }
