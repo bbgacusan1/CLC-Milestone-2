@@ -10,9 +10,9 @@ import edu.gcu.cst339.lab2_chinook_api.user.UserRuleException.Reason;
 
 /**
  * Business rules for application-user management. MVC controllers call this
- * service and never access {@link UserRepository} directly. Passwords are
- * compared as plain text in Milestone 4; Milestone 5 replaces this with
- * Spring Security and BCrypt.
+ * service and never access {@link UserRepository} directly. Login is no
+ * longer handled here: Spring Security authenticates users through
+ * {@code DatabaseUserDetailsService}.
  */
 @Service
 public class UserService {
@@ -49,25 +49,6 @@ public class UserService {
             throw new UserRuleException(Reason.DUPLICATE_USERNAME, "Username is already taken");
         }
         return userRepository.save(new User(name, password));
-    }
-
-    /**
-     * Checks a username and password. This is a manual credential lookup, not
-     * secure authentication. Unknown users, wrong passwords, and disabled
-     * users all return empty so the caller can show one general error.
-     *
-     * @param username the submitted username
-     * @param password the submitted password
-     * @return the matching enabled user, or empty if the check fails
-     */
-    @Transactional(readOnly = true)
-    public Optional<User> checkCredentials(String username, String password) {
-        if (username == null || password == null) {
-            return Optional.empty();
-        }
-        return userRepository.findByUsername(username.trim())
-                .filter(User::isEnabled)
-                .filter(user -> user.getPassword().equals(password));
     }
 
     /**

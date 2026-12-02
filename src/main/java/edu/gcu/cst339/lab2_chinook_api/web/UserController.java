@@ -1,31 +1,32 @@
 package edu.gcu.cst339.lab2_chinook_api.web;
 
-import java.util.Optional;
-
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import edu.gcu.cst339.lab2_chinook_api.user.User;
 import edu.gcu.cst339.lab2_chinook_api.user.UserRuleException;
 import edu.gcu.cst339.lab2_chinook_api.user.UserService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
 /**
- * Spring MVC controller for browser registration and the Milestone 4 manual
- * credential check. All user rules live in {@link UserService}; this class
- * only handles form flow. The login here is not secure authentication:
- * nothing stops a visitor from typing a protected URL directly.
+ * Spring MVC controller for browser registration, the login page, and the
+ * password-change form. All user rules live in {@link UserService}; this
+ * class only handles form flow.
+ *
+ * <p>This controller only <em>renders</em> the login page. Spring Security
+ * processes the login POST, checks the credentials against the database
+ * and creates the authenticated session (see {@code SecurityConfig}).</p>
  */
 @Controller
 public class UserController {
 
-    /** Session attribute holding the username after a successful credential check. */
+    /** Session attribute holding the username for the password-change page. */
     public static final String SESSION_USERNAME = "username";
 
     /** The one message shown for every failed login, so it never reveals which value was wrong. */
@@ -85,60 +86,30 @@ public class UserController {
     }
 
     /**
-     * Shows an empty login form.
+     * Shows the login form. Spring Security redirects here with
+     * {@code ?error} after a failed login and with {@code ?logout} after
+     * logging out. A failed login always shows {@link #LOGIN_ERROR}, whether
+     * the username was unknown, the password was wrong, or the account is disabled.
      *
+     * @param error present when the previous login attempt failed
+     * @param logout present when the user has just logged out
      * @param model the Spring MVC model
      * @return the login template
      */
     @GetMapping("/login")
-    public String showLoginForm(Model model) {
-        model.addAttribute("login", new LoginViewModel());
+    public String showLoginForm(@RequestParam(value = "error", required = false) String error,
+                                @RequestParam(value = "logout", required = false) String logout,
+                                Model model) {
+        if (error != null) {
+            model.addAttribute("loginError", LOGIN_ERROR);
+        }
+        if (logout != null) {
+            model.addAttribute("successMessage", "You have been logged out.");
+        }
         return "login";
     }
 
     /**
-     * Checks the submitted credentials through the user service. Unknown
-     * users, wrong passwords, and disabled users all get the same error.
-     * Users who must change their password are sent to the password-change page.
-     *
-     * @param form the submitted login data
-     * @param bindingResult validation results for the form
-     * @param session the HTTP session, used to remember the username for the password-change page
-     * @param redirectAttributes flash attributes for the redirect
-     * @return the login template on failure, otherwise a redirect
-     */
-    @PostMapping("/login")
-    public String login(@Valid @ModelAttribute("login") LoginViewModel form,
-                        BindingResult bindingResult,
-                        HttpSession session,
-                        RedirectAttributes redirectAttributes) {
-        if (bindingResult.hasErrors()) {
-            return "login";
-        }
-        Optional<User> user = userService.checkCredentials(form.getUsername(), form.getPassword());
-        if (user.isEmpty()) {
-            bindingResult.reject("login.invalid", LOGIN_ERROR);
-            return "login";
-        }
-        session.setAttribute(SESSION_USERNAME, user.get().getUsername());
-        if (user.get().isPasswordChangeRequired()) {
-            return "redirect:/change-password";
-        }
-        redirectAttributes.addFlashAttribute("username", user.get().getUsername());
-        return "redirect:/login/success";
-    }
-
-    /**
-     * Shows the result of a successful credential check.
-     *
-     * @return the login-success template
-     */
-    @GetMapping("/login/success")
-    public String loginSuccess() {
-        return "login-success";
-    }
-
-        /**
      * Shows the password-change form. Visitors with no remembered username
      * are sent to the login page.
      *

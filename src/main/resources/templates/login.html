@@ -8,20 +8,21 @@
 
     <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
 
-    <form th:action="@{/login}" th:object="${login}" method="post" novalidate>
-        <div class="alert alert-danger" th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+    <!-- Spring Security processes this POST (UsernamePasswordAuthenticationFilter).
+         th:action adds the CSRF token as a hidden field automatically. -->
+    <form th:action="@{/login}" method="post">
+        <div class="alert alert-danger" th:if="${loginError}" th:text="${loginError}"></div>
 
         <div class="mb-3">
             <label class="form-label" for="username">Username</label>
-            <input class="form-control" type="text" th:field="*{username}" th:errorclass="is-invalid">
-            <div class="invalid-feedback" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></div>
+            <input class="form-control" type="text" id="username" name="username"
+                   required autofocus autocomplete="username">
         </div>
 
         <div class="mb-3">
             <label class="form-label" for="password">Password</label>
             <input class="form-control" type="password" id="password" name="password"
-                   th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'">
-            <div class="invalid-feedback" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></div>
+                   required autocomplete="current-password">
         </div>
 
         <button class="btn btn-primary w-100" type="submit">Log In</button>
