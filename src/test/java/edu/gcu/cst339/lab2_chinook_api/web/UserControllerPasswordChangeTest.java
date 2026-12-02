@@ -4,17 +4,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+
+import java.security.Principal;
+
+import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import edu.gcu.cst339.lab2_chinook_api.security.PasswordChangeRequiredFilter;
 import edu.gcu.cst339.lab2_chinook_api.user.UserRuleException;
 import edu.gcu.cst339.lab2_chinook_api.user.UserRuleException.Reason;
 import edu.gcu.cst339.lab2_chinook_api.user.UserService;
@@ -25,6 +29,9 @@ class UserControllerPasswordChangeTest {
     private final UserService userService = mock(UserService.class);
     private final UserController controller = new UserController(userService);
 
+    /** The logged-in user, as Spring Security would supply it. */
+    private final Principal principal = () -> "admin";
+
     private PasswordChangeViewModel form() {
         PasswordChangeViewModel form = new PasswordChangeViewModel();
         form.setCurrentPassword("old");
@@ -33,40 +40,28 @@ class UserControllerPasswordChangeTest {
         return form;
     }
 
-    private MockHttpSession loggedInSession() {
-        MockHttpSession session = new MockHttpSession();
-        session.setAttribute(UserController.SESSION_USERNAME, "admin");
-        return session;
-    }
-
     @Test
-    void getRedirectsToLoginWhenNoUsernameInSession() {
-        String view = controller.showChangePasswordForm(new MockHttpSession(), new ExtendedModelMap());
-
-        assertEquals("redirect:/login", view);
-    }
-
-    @Test
-    void getShowsFormWhenUsernameInSession() {
+    void getShowsEmptyForm() {
         ExtendedModelMap model = new ExtendedModelMap();
 
-        String view = controller.showChangePasswordForm(loggedInSession(), model);
+        String view = controller.showChangePasswordForm(model);
 
         assertEquals("change-password", view);
         assertNotNull(model.getAttribute("passwordChange"));
     }
 
     @Test
-    void successfulChangeRedirectsToLoginAndClearsSession() {
-        MockHttpSession session = loggedInSession();
+    void successfulChangeUsesPrincipalClearsFlagAndRedirectsHome() {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(PasswordChangeRequiredFilter.SESSION_FLAG, Boolean.TRUE);
         PasswordChangeViewModel form = form();
         BindingResult result = new BeanPropertyBindingResult(form, "passwordChange");
 
-        String view = controller.changePassword(form, result, session, new RedirectAttributesModelMap());
+        String view = controller.changePassword(form, result, principal, session, new RedirectAttributesModelMap());
 
-        assertEquals("redirect:/login", view);
+        assertEquals("redirect:/", view);
         verify(userService).changePassword("admin", "old", "new", "new");
-        assertNull(session.getAttribute(UserController.SESSION_USERNAME));
+        assertNull(session.getAttribute(PasswordChangeRequiredFilter.SESSION_FLAG));
     }
 
     @Test
@@ -76,7 +71,8 @@ class UserControllerPasswordChangeTest {
         PasswordChangeViewModel form = form();
         BindingResult result = new BeanPropertyBindingResult(form, "passwordChange");
 
-        String view = controller.changePassword(form, result, loggedInSession(), new RedirectAttributesModelMap());
+        String view = controller.changePassword(form, result, principal, new MockHttpSession(),
+                new RedirectAttributesModelMap());
 
         assertEquals("change-password", view);
         assertTrue(result.hasFieldErrors("currentPassword"));
@@ -89,9 +85,24 @@ class UserControllerPasswordChangeTest {
         PasswordChangeViewModel form = form();
         BindingResult result = new BeanPropertyBindingResult(form, "passwordChange");
 
-        String view = controller.changePassword(form, result, loggedInSession(), new RedirectAttributesModelMap());
+        String view = controller.changePassword(form, result, principal, new MockHttpSession(),
+                new RedirectAttributesModelMap());
 
         assertEquals("change-password", view);
         assertTrue(result.hasFieldErrors("confirmPassword"));
+    }
+
+    @Test
+    void failedChangeKeepsForcedChangeFlag() {
+        doThrow(new UserRuleException(Reason.INVALID_CURRENT_PASSWORD, "Current password is incorrect"))
+                .when(userService).changePassword(any(), any(), any(), any());
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(PasswordChangeRequiredFilter.SESSION_FLAG, Boolean.TRUE);
+        PasswordChangeViewModel form = form();
+
+        controller.changePassword(form, new BeanPropertyBindingResult(form, "passwordChange"),
+                principal, session, new RedirectAttributesModelMap());
+
+        assertEquals(Boolean.TRUE, session.getAttribute(PasswordChangeRequiredFilter.SESSION_FLAG));
     }
 }

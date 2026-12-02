@@ -1,6 +1,8 @@
 package edu.gcu.cst339.lab2_chinook_api.web;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,6 +36,24 @@ class HomeControllerTest {
                 .andExpect(view().name("home"))
                 .andExpect(content().string(containsString("Login")))
                 .andExpect(content().string(containsString("Register")))
-                .andExpect(content().string(containsString("User Admin")));
+                .andExpect(content().string(containsString("User Admin")))
+                .andExpect(content().string(not(containsString("Logout"))));
+    }
+
+    @Test
+    void loggedInUserSeesLogoutAndChangePasswordInsteadOfLogin() throws Exception {
+        mockMvc.perform(get("/").with(user("sam")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Logout")))
+                .andExpect(content().string(containsString("sam")))
+                .andExpect(content().string(containsString("Change Password")))
+                .andExpect(content().string(not(containsString(">Login<"))))
+                .andExpect(content().string(not(containsString(">Register<"))));
+    }
+
+    @Test
+    void homePageShowsPasswordChangedMessage() throws Exception {
+        mockMvc.perform(get("/").with(user("sam")).flashAttr("successMessage", "Your password has been changed."))
+                .andExpect(content().string(containsString("Your password has been changed.")));
     }
 }
