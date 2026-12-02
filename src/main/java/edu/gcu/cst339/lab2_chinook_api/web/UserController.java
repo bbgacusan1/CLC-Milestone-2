@@ -1,5 +1,7 @@
 package edu.gcu.cst339.lab2_chinook_api.web;
 
+import java.security.Principal;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import edu.gcu.cst339.lab2_chinook_api.security.PasswordChangeRequiredFilter;
 import edu.gcu.cst339.lab2_chinook_api.user.UserRuleException;
 import edu.gcu.cst339.lab2_chinook_api.user.UserService;
 import jakarta.servlet.http.HttpSession;
@@ -22,12 +25,14 @@ import jakarta.validation.Valid;
  * <p>This controller only <em>renders</em> the login page. Spring Security
  * processes the login POST, checks the credentials against the database
  * and creates the authenticated session (see {@code SecurityConfig}).</p>
+ *
+ * <p>The password-change form always acts on the logged-in user, identified
+ * by the authenticated {@link java.security.Principal}; it never trusts a
+ * username sent from the browser. A successful change also clears the
+ * forced-change flag set by {@code PasswordChangeRequiredSuccessHandler}.</p>
  */
 @Controller
 public class UserController {
-
-    /** Session attribute holding the username for the password-change page. */
-    public static final String SESSION_USERNAME = "username";
 
     /** The one message shown for every failed login, so it never reveals which value was wrong. */
     static final String LOGIN_ERROR = "Invalid username or password";
@@ -110,46 +115,43 @@ public class UserController {
     }
 
     /**
-     * Shows the password-change form. Visitors with no remembered username
-     * are sent to the login page.
+     * Shows the password-change form. Spring Security only lets logged-in
+     * users reach this page, so no login check is needed here.
      *
-     * @param session the HTTP session
      * @param model the Spring MVC model
-     * @return the change-password template, or a redirect to login
+     * @return the change-password template
      */
     @GetMapping("/change-password")
-    public String showChangePasswordForm(HttpSession session, Model model) {
-        if (session.getAttribute(SESSION_USERNAME) == null) {
-            return "redirect:/login";
-        }
+    public String showChangePasswordForm(Model model) {
         model.addAttribute("passwordChange", new PasswordChangeViewModel());
         return "change-password";
     }
 
     /**
-     * Replaces the password for the user remembered in the session, then
-     * redirects to login (POST/Redirect/GET).
+     * Changes the password of the logged-in user. The account is identified
+     * by the authenticated {@link Principal}, never by a username sent from
+     * the browser, so a user can only change their own password. On success
+     * the forced-change flag is removed from the session and the user goes
+     * home (POST/Redirect/GET).
      *
      * @param form the submitted password data
      * @param bindingResult validation results for the form
-     * @param session the HTTP session
+     * @param principal the logged-in user, supplied by Spring Security
+     * @param session the HTTP session, used to clear the forced-change flag
      * @param redirectAttributes flash attributes for the redirect
-     * @return the form on error, otherwise a redirect to login
+     * @return the form on error, otherwise a redirect to the home page
      */
     @PostMapping("/change-password")
     public String changePassword(@Valid @ModelAttribute("passwordChange") PasswordChangeViewModel form,
                                  BindingResult bindingResult,
+                                 Principal principal,
                                  HttpSession session,
                                  RedirectAttributes redirectAttributes) {
-        String username = (String) session.getAttribute(SESSION_USERNAME);
-        if (username == null) {
-            return "redirect:/login";
-        }
         if (bindingResult.hasErrors()) {
             return "change-password";
         }
         try {
-            userService.changePassword(username, form.getCurrentPassword(),
+            userService.changePassword(principal.getName(), form.getCurrentPassword(),
                     form.getNewPassword(), form.getConfirmPassword());
         } catch (UserRuleException e) {
             switch (e.getReason()) {
@@ -161,8 +163,8 @@ public class UserController {
             }
             return "change-password";
         }
-        session.removeAttribute(SESSION_USERNAME);
-        redirectAttributes.addFlashAttribute("successMessage", "Password changed. Please log in again.");
-        return "redirect:/login";
+        session.removeAttribute(PasswordChangeRequiredFilter.SESSION_FLAG);
+        redirectAttributes.addFlashAttribute("successMessage", "Your password has been changed.");
+        return "redirect:/";
     }
 }
