@@ -8,7 +8,9 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
+import edu.gcu.cst339.lab2_chinook_api.user.UserRepository;
 /**
  * Spring Security configuration. The filter chain defined here runs before
  * the {@code DispatcherServlet}, so every browser and REST request is
@@ -33,14 +35,18 @@ public class SecurityConfig {
     }
 
     /**
-     * Builds the security filter chain.
+     * Builds the security filter chain. After login, Users who must change their
+     * password are held on /change-password until they do. POST /logout ends the 
+     * session.
      *
      * @param http the Spring Security HTTP builder
+     * @param userRepository used by the login success handler to read the password-change flag
      * @return the configured filter chain
      * @throws Exception if the configuration cannot be built
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, UserRepository userRepository)
+            throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(PUBLIC_PATHS).permitAll()
@@ -48,10 +54,18 @@ public class SecurityConfig {
             .formLogin(form -> form
                 .loginPage("/login")
                 .loginProcessingUrl("/login")
-                .defaultSuccessUrl("/", false)
+                .successHandler(new PasswordChangeRequiredSuccessHandler(userRepository))
                 .failureUrl("/login?error")
                 .permitAll())
+            .logout(logout -> logout
+                .logoutUrl("/logout")
+                .logoutSuccessUrl("/login?logout")
+                .invalidateHttpSession(true)
+                .clearAuthentication(true)
+                .deleteCookies("JSESSIONID")
+                .permitAll())
             .httpBasic(Customizer.withDefaults())
+            .addFilterAfter(new PasswordChangeRequiredFilter(), AuthorizationFilter.class)
             // REST clients send JSON without a browser CSRF token; browser forms keep CSRF protection.
             .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"));
         return http.build();
