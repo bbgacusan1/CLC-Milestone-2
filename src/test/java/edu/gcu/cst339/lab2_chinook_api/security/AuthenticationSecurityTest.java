@@ -17,6 +17,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,13 +33,17 @@ import edu.gcu.cst339.lab2_chinook_api.user.UserService;
 import edu.gcu.cst339.lab2_chinook_api.web.UserController;
 
 /**
- * User Story 1: database-backed authentication through the real Spring
- * Security filter chain. The repository is mocked, so these tests exercise
- * {@link SecurityConfig} and {@link DatabaseUserDetailsService} without a database.
+ * User Stories 1 and 2: database-backed authentication through the real
+ * Spring Security filter chain, with BCrypt-hashed stored passwords. The
+ * repository is mocked, so these tests exercise {@link SecurityConfig} and
+ * {@link DatabaseUserDetailsService} without a database.
  */
 @WebMvcTest(UserController.class)
 @Import({SecurityConfig.class, DatabaseUserDetailsService.class})
 class AuthenticationSecurityTest {
+
+    /** Stored passwords are BCrypt hashes, exactly as they are in the users table. */
+    private static final PasswordEncoder ENCODER = new BCryptPasswordEncoder();
 
     @Autowired
     private MockMvc mockMvc;
@@ -56,15 +62,34 @@ class AuthenticationSecurityTest {
 
     @BeforeEach
     void setUp() {
-        User sam = new User("sam", "pw1");
-        User admin = new User("boss", "pw2");
+        User sam = new User("sam", ENCODER.encode("pw1"));
+        User admin = new User("boss", ENCODER.encode("pw2"));
         admin.setRole(Role.ADMIN);
-        User disabled = new User("gone", "pw3");
+        User disabled = new User("gone", ENCODER.encode("pw3"));
         disabled.setEnabled(false);
+        User legacy = new User("legacy", "pw4");   // plain text, as before the migration
         when(userRepository.findByUsername("sam")).thenReturn(Optional.of(sam));
         when(userRepository.findByUsername("boss")).thenReturn(Optional.of(admin));
         when(userRepository.findByUsername("gone")).thenReturn(Optional.of(disabled));
+        when(userRepository.findByUsername("legacy")).thenReturn(Optional.of(legacy));
         when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
+    }
+
+    @Test
+    void unmigratedPlainTextPasswordNoLongerLogsIn() throws Exception {
+        // Why the migration script is required: BCrypt cannot match a plain-text stored value.
+        mockMvc.perform(formLogin("/login").user("legacy").password("pw4"))
+                .andExpect(redirectedUrl("/login?error"))
+                .andExpect(unauthenticated());
+    }
+
+    @Test
+    void submittingTheStoredHashAsThePasswordFails() throws Exception {
+        // Knowing the hash is not the same as knowing the password.
+        String storedHash = userRepository.findByUsername("sam").orElseThrow().getPassword();
+        mockMvc.perform(formLogin("/login").user("sam").password(storedHash))
+                .andExpect(redirectedUrl("/login?error"))
+                .andExpect(unauthenticated());
     }
 
     @Test
