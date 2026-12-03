@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -18,6 +19,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
 import edu.gcu.cst339.lab2_chinook_api.user.UserRuleException.Reason;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,11 +30,13 @@ class UserServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
     private UserService userService;
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository);
+        userService = new UserService(userRepository, passwordEncoder);
     }
 
     private User userWithRole(Role role, boolean enabled) {
@@ -75,6 +81,28 @@ class UserServiceTest {
         assertFalse(saved.isPasswordChangeRequired());
     }
 
+    @Test
+    void registerStoresBcryptHashNotPlainText() {
+        when(userRepository.existsByUsername("sam")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        User saved = userService.register("sam", "pw1", "pw1");
+
+        assertNotEquals("pw1", saved.getPassword());
+        assertTrue(saved.getPassword().startsWith("$2"));
+        assertTrue(passwordEncoder.matches("pw1", saved.getPassword()));
+    }
+
+    @Test
+    void sameRawPasswordProducesDifferentHashesThatBothMatch() {
+        String first = passwordEncoder.encode("pw1");
+        String second = passwordEncoder.encode("pw1");
+
+        assertNotEquals(first, second);   // random salt is part of each hash
+        assertTrue(passwordEncoder.matches("pw1", first));
+        assertTrue(passwordEncoder.matches("pw1", second));
+    }
+
     // 4. Administrator bootstrap behavior
     @Test
     void bootstrapAdminCreatesAdminRequiringPasswordChange() {
@@ -87,6 +115,8 @@ class UserServiceTest {
         verify(userRepository).save(captor.capture());
         assertEquals(Role.ADMIN, captor.getValue().getRole());
         assertTrue(captor.getValue().isPasswordChangeRequired());
+        assertNotEquals("temp", captor.getValue().getPassword());
+        assertTrue(passwordEncoder.matches("temp", captor.getValue().getPassword()));
     }
 
     @Test
@@ -100,21 +130,24 @@ class UserServiceTest {
 
     // 5. Password replacement
     @Test
-    void changePasswordReplacesPasswordAndClearsFlag() {
-        User user = new User("sam", "old");
+    void changePasswordReplacesPasswordWithNewHashAndClearsFlag() {
+        User user = new User("sam", passwordEncoder.encode("old"));
         user.setPasswordChangeRequired(true);
         when(userRepository.findByUsername("sam")).thenReturn(Optional.of(user));
 
         userService.changePassword("sam", "old", "new", "new");
 
-        assertEquals("new", user.getPassword());
+        assertNotEquals("new", user.getPassword());
+        assertTrue(passwordEncoder.matches("new", user.getPassword()));
+        assertFalse(passwordEncoder.matches("old", user.getPassword()));
         assertFalse(user.isPasswordChangeRequired());
         verify(userRepository).save(user);
     }
 
     @Test
     void changePasswordRejectsWrongCurrentPassword() {
-        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(new User("sam", "old")));
+        when(userRepository.findByUsername("sam"))
+                .thenReturn(Optional.of(new User("sam", passwordEncoder.encode("old"))));
 
         assertEquals(Reason.INVALID_CURRENT_PASSWORD,
                 reasonOf(() -> userService.changePassword("sam", "bad", "new", "new")));
@@ -122,7 +155,8 @@ class UserServiceTest {
 
     @Test
     void changePasswordRejectsMismatchedConfirmation() {
-        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(new User("sam", "old")));
+        when(userRepository.findByUsername("sam"))
+                .thenReturn(Optional.of(new User("sam", passwordEncoder.encode("old"))));
 
         assertEquals(Reason.PASSWORD_MISMATCH,
                 reasonOf(() -> userService.changePassword("sam", "old", "new", "other")));
