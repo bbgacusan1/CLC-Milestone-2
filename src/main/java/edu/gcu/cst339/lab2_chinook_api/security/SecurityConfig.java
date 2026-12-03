@@ -50,6 +50,10 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(PUBLIC_PATHS).permitAll()
+                // Only the "ADMIN" authority may reach /admin/**.
+                // Rules are checked top to bottom and the first match wins, so this
+                // must stay ABOVE anyRequest(), or the broader rule would catch it first.
+                .requestMatchers("/admin/**").hasAuthority("ADMIN")
                 .anyRequest().authenticated())
             .formLogin(form -> form
                 .loginPage("/login")

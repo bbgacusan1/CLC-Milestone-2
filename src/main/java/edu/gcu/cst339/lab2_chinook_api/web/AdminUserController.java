@@ -15,10 +15,11 @@ import edu.gcu.cst339.lab2_chinook_api.user.UserRuleException;
 import edu.gcu.cst339.lab2_chinook_api.user.UserService;
 
 /**
- * Spring MVC controller for the Milestone 4 user-administration page. All
- * rules live in {@link UserService}. This page is NOT securely protected:
- * anyone who types the URL can reach it until Spring Security arrives in
- * Milestone 5.
+ * Spring MVC controller for user administration. Access to every route under
+ * {@code /admin/users} is restricted to the ADMIN authority by the
+ * SecurityFilterChain, so this class contains no role checks. All business
+ * rules, such as protecting the last enabled administrator, live in
+ * {@link UserService}.
  */
 @Controller
 @RequestMapping("/admin/users")
