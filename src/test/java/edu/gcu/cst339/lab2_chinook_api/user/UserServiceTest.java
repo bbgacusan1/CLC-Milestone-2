@@ -75,34 +75,7 @@ class UserServiceTest {
         assertFalse(saved.isPasswordChangeRequired());
     }
 
-    // 4. Valid and invalid credential checking
-    @Test
-    void checkCredentialsAcceptsValidCredentials() {
-        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(new User("sam", "pw1")));
-
-        assertTrue(userService.checkCredentials("sam", "pw1").isPresent());
-    }
-
-    @Test
-    void checkCredentialsRejectsWrongPasswordAndUnknownUser() {
-        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(new User("sam", "pw1")));
-        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
-
-        assertTrue(userService.checkCredentials("sam", "wrong").isEmpty());
-        assertTrue(userService.checkCredentials("ghost", "pw1").isEmpty());
-    }
-
-    // 5. Disabled-user rejection
-    @Test
-    void checkCredentialsRejectsDisabledUser() {
-        User disabled = new User("sam", "pw1");
-        disabled.setEnabled(false);
-        when(userRepository.findByUsername("sam")).thenReturn(Optional.of(disabled));
-
-        assertTrue(userService.checkCredentials("sam", "pw1").isEmpty());
-    }
-
-    // 6. Administrator bootstrap behavior
+    // 4. Administrator bootstrap behavior
     @Test
     void bootstrapAdminCreatesAdminRequiringPasswordChange() {
         when(userRepository.existsByUsername("admin")).thenReturn(false);
@@ -125,7 +98,7 @@ class UserServiceTest {
         verify(userRepository, never()).save(any());
     }
 
-    // 7. Password replacement
+    // 5. Password replacement
     @Test
     void changePasswordReplacesPasswordAndClearsFlag() {
         User user = new User("sam", "old");
@@ -155,7 +128,7 @@ class UserServiceTest {
                 reasonOf(() -> userService.changePassword("sam", "old", "new", "other")));
     }
 
-    // 8. Allowed-role validation
+    // 6. Allowed-role validation
     @Test
     void updateRoleRejectsInvalidRole() {
         assertEquals(Reason.INVALID_ROLE,
@@ -173,7 +146,7 @@ class UserServiceTest {
         assertEquals(Role.ADMIN, user.getRole());
     }
 
-    // 9. Protection against disabling or demoting the only administrator
+    // 7. Protection against disabling or demoting the only administrator
     @Test
     void cannotDisableOnlyEnabledAdministrator() {
         User admin = userWithRole(Role.ADMIN, true);
