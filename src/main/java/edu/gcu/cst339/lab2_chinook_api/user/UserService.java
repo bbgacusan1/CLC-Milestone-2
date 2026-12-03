@@ -54,7 +54,9 @@ public class UserService {
         if (userRepository.existsByUsername(name)) {
             throw new UserRuleException(Reason.DUPLICATE_USERNAME, "Username is already taken");
         }
-        return userRepository.save(new User(name, passwordEncoder.encode(password)));
+        User user = new User(name, passwordEncoder.encode(password)); // password stored as a BCrypt hash
+        user.setRole(Role.USER); //the server decides the role, never the browser
+        return userRepository.save(user);
     }
 
     /**
