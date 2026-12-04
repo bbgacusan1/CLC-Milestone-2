@@ -2,6 +2,7 @@ package edu.gcu.cst339.lab2_chinook_api.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -54,6 +55,12 @@ public class SecurityConfig {
                 // Rules are checked top to bottom and the first match wins, so this
                 // must stay ABOVE anyRequest(), or the broader rule would catch it first.
                 .requestMatchers("/admin/**").hasAuthority("ADMIN")
+                // Swagger UI and the OpenAPI JSON: any logged-in USER or ADMIN
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
+                    .hasAnyAuthority("USER", "ADMIN")
+                // REST API: reads for USER and ADMIN, everything else ADMIN only
+                .requestMatchers(HttpMethod.GET, "/api/**").hasAnyAuthority("USER", "ADMIN")
+                .requestMatchers("/api/**").hasAuthority("ADMIN")
                 .anyRequest().authenticated())
             .formLogin(form -> form
                 .loginPage("/login")

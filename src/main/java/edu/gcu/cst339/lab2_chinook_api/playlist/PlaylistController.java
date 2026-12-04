@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * REST controller that exposes CRUD operations for Chinook playlists at
- * {@code /playlists}.
+ * {@code /api/playlists}.
  *
  * <p>Unlike the other controllers, this one is mapped without the {@code /api}
  * prefix. It talks only to {@link PlaylistService} and never sees the
@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * throwing a not-found exception.</p>
  */
 @RestController                 // handles HTTP requests; returned objects become JSON
-@RequestMapping("/playlists")      // every endpoint below starts with /playlists
+@RequestMapping("/api/playlists")      // every endpoint below starts with /playlists
 public class PlaylistController {
 
     // The controller HAS a service and only talks to it. It never sees the Playlist entity.
