@@ -1,9 +1,13 @@
 package edu.gcu.cst339.lab2_chinook_api.track;
 
-import java.util.List; 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Business logic for Chinook tracks.
@@ -47,6 +51,24 @@ public class TrackService {
      */
     public Optional<TrackDto> getTrackById(Integer id) {
         return trackRepository.findById(id).map(TrackDto::fromEntity);
+    }
+
+    /**
+     * Returns the current catalog price of each requested track, keyed by track ID.
+     *
+     * <p>All tracks are loaded with a single query. IDs that do not match a track
+     * are simply missing from the result, so callers can compare the key set with
+     * the IDs they asked for to find unknown tracks.</p>
+     *
+     * @param trackIds the IDs of the tracks to look up
+     * @return a map from track ID to its name and current price
+     */
+    @Transactional(readOnly = true)
+    public Map<Integer, TrackPrice> findPrices(Collection<Integer> trackIds) {
+        return trackRepository.findAllById(trackIds).stream()
+                .collect(Collectors.toMap(
+                        Track::getTrackId,
+                        track -> new TrackPrice(track.getTrackId(), track.getName(), track.getUnitPrice())));
     }
 
     /**
