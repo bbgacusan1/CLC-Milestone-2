@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import  java.math.BigDecimal;
 
 /**
  * Business logic for Chinook invoice lines.
@@ -13,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
  * runs each operation in a transaction.</p>
  */
 @Service
-class InvoiceLineService {
+public class InvoiceLineService {
     private final InvoiceLineRepository invoiceLineRepository;
 
     /**
@@ -68,6 +69,14 @@ class InvoiceLineService {
         );
         InvoiceLine savedInvoiceLine = invoiceLineRepository.save(invoiceLine);
         return InvoiceLineDto.fromEntity(savedInvoiceLine);
+    }
+
+    @Transactional
+    public Integer createForPurchase(Integer invoiceId, Integer trackId, 
+        BigDecimal unitPrice, Integer quantity
+    ) {
+        InvoiceLine line = new InvoiceLine(invoiceId, trackId, unitPrice, quantity); 
+        return invoiceLineRepository.save(line).getInvoiceLineId();
     }
 
     /**
