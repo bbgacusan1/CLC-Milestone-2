@@ -4,16 +4,22 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+import edu.gcu.cst339.lab2_chinook_api.customer.BillingAddress;
 
 /**
  * Business logic for Chinook invoices.
  *
- * <p>Converts between {@link Invoice} entities and {@link InvoiceDto} objects,
+ * <p>
+ * Converts between {@link Invoice} entities and {@link InvoiceDto} objects,
  * throws {@link InvoiceNotFoundException} for unknown IDs, and runs each
- * operation in a transaction.</p>
+ * operation in a transaction.
+ * </p>
  */
 @Service
-class InvoiceService {
+public class InvoiceService {
     private final InvoiceRepository invoiceRepository;
 
     /**
@@ -68,10 +74,38 @@ class InvoiceService {
                 invoiceDto.billingState(),
                 invoiceDto.billingCountry(),
                 invoiceDto.billingPostalCode(),
-                invoiceDto.total()
-        );
+                invoiceDto.total());
         Invoice savedInvoice = invoiceRepository.save(invoice);
         return InvoiceDto.fromEntity(savedInvoice);
+    }
+
+    /**
+     * Saves a new invoice for a purchase and returns its generated ID.
+     *
+     * <p>
+     * Joins the caller's transaction, so the invoice is rolled back if the
+     * rest of the purchase fails.
+     * </p>
+     *
+     * @param customerId  the ID of an existing customer
+     * @param invoiceDate the date and time of the purchase
+     * @param billing     the customer's billing address at the time of purchase
+     * @param total       the invoice total calculated by the caller
+     * @return the database-generated invoice ID
+     */
+    @Transactional
+    public Integer createForPurchase(Integer customerId, LocalDateTime invoiceDate,
+            BillingAddress billing, BigDecimal total) {
+        Invoice invoice = new Invoice(
+                customerId,
+                invoiceDate,
+                billing.address(),
+                billing.city(),
+                billing.state(),
+                billing.country(),
+                billing.postalCode(),
+                total);
+        return invoiceRepository.save(invoice).getInvoiceId();
     }
 
     /**
@@ -101,8 +135,10 @@ class InvoiceService {
     /**
      * Deletes the invoice with the given ID.
      *
-     * <p>The database rejects the delete if invoice lines still belong to the
-     * invoice; the controller reports that case as HTTP 409 Conflict.</p>
+     * <p>
+     * The database rejects the delete if invoice lines still belong to the
+     * invoice; the controller reports that case as HTTP 409 Conflict.
+     * </p>
      *
      * @param invoiceId the ID of the invoice to delete
      * @throws InvoiceNotFoundException if no invoice has the given ID

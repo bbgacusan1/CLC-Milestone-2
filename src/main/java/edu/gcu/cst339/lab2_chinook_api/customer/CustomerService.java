@@ -1,6 +1,7 @@
 package edu.gcu.cst339.lab2_chinook_api.customer;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
  * every editable field from the DTO to the entity.</p>
  */
 @Service
-class CustomerService {
+public class CustomerService {
     private final CustomerRepository customerRepository;
 
     /**
@@ -50,6 +51,27 @@ class CustomerService {
         return customerRepository.findById(id)
                 .map(CustomerDto::fromEntity)
                 .orElseThrow(() -> new CustomerNotFoundException(id));
+    }
+
+    /**
+     * Returns the billing address of the given customer.
+     *
+     * <p>Used by other features that need a customer's address without seeing the
+     * rest of the customer record.</p>
+     *
+     * @param customerId the customer ID to look up
+     * @return the customer's billing address, or an empty {@code Optional} if no
+     *         customer has that ID
+     */
+    @Transactional(readOnly = true)
+    public Optional<BillingAddress> findBillingAddress(Integer customerId) {
+        return customerRepository.findById(customerId)
+                .map(customer -> new BillingAddress(
+                        customer.getAddress(),
+                        customer.getCity(),
+                        customer.getState(),
+                        customer.getCountry(),
+                        customer.getPostalCode()));
     }
 
     /**
