@@ -6,9 +6,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+
+import java.math.BigDecimal;
+import java.util.Set;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 /**
  * Business logic for Chinook tracks.
  *
@@ -22,6 +31,14 @@ public class TrackService {
 
     // The service HAS a repository and calls it. It does not implement it.
     private final TrackRepository trackRepository;
+
+    /**
+     * Track fields that the catalog search may be sorted by. The search query
+     * sorts on the track itself, so sorting by joined values such as the artist
+     * name is not supported.
+     */
+    private static final Set<String> SORTABLE_FIELDS =
+            Set.of("trackId", "name", "milliseconds", "unitPrice");
 
     /**
      * Creates the service. Spring injects the generated repository through this constructor.
@@ -83,6 +100,7 @@ public class TrackService {
         copyFields(dto, track);        
         return TrackDto.fromEntity(trackRepository.save(track));
     }
+    
 
     /**
      * Replaces every editable field of an existing track and saves it.
@@ -110,6 +128,35 @@ public class TrackService {
         }
         trackRepository.deleteById(id);
         return true;
+    }
+
+    /**
+     * Returns one page of track summaries for the catalog search, optionally
+     * filtered. Sorting is limited to the fields in {@link #SORTABLE_FIELDS};
+     * the sort is validated before the database is queried.
+     *
+     * @param artist          case-insensitive text the artist name must contain, or {@code null}
+     * @param genre           genre name to match, ignoring case, or {@code null}
+     * @param minPrice        minimum unit price (inclusive), or {@code null}
+     * @param maxPrice        maximum unit price (inclusive), or {@code null}
+     * @param maxMilliseconds maximum track length in milliseconds (inclusive), or {@code null}
+     * @param pageable        the requested page number, page size and sort
+     * @return the requested page of track summaries, including the total number of matching tracks
+     * @throws ResponseStatusException with HTTP 400 if the sort names an unsupported field
+     */
+    Page<TrackSummary> searchTracks(String artist, String genre, BigDecimal minPrice,
+            BigDecimal maxPrice, Integer maxMilliseconds, Pageable pageable) {
+
+        for (Sort.Order order : pageable.getSort()) {
+            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Unsupported sort field '" + order.getProperty()
+                        + "'. Allowed: " + SORTABLE_FIELDS);
+            }
+        }
+
+        return trackRepository.searchSummaries(artist, genre, minPrice, maxPrice,
+                maxMilliseconds, pageable);
     }
 
     // Copies every editable field from the DTO onto the entity.

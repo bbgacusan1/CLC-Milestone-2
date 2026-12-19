@@ -1,8 +1,12 @@
 package edu.gcu.cst339.lab2_chinook_api.track;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -109,4 +114,33 @@ class TrackController {
         }
         return ResponseEntity.notFound().build();             // nothing to delete: 404
     }
+
+    /**
+     * Handles {@code GET /api/tracks/search}. Returns one page of track
+     * summaries that include artist, album, genre and media type names.
+     * All filters are optional and can be combined.
+     *
+     * <p>Paging and sorting come from the standard {@code page}, {@code size}
+     * and {@code sort} request parameters. When none are given, the first page
+     * of 20 tracks is returned.</p>
+     *
+     * @param artist          text the artist name must contain (ignoring case)
+     * @param genre           genre name to match (ignoring case)
+     * @param minPrice        minimum unit price (inclusive)
+     * @param maxPrice        maximum unit price (inclusive)
+     * @param maxMilliseconds maximum track length in milliseconds (inclusive)
+     * @param pageable        the requested page, bound from the query string
+     * @return a page of matching track summaries (HTTP 200), including the total number of matches
+     */
+    @GetMapping("/search")
+    Page<TrackSummary> search(
+        @RequestParam(required = false) String artist,
+        @RequestParam(required = false) String genre,
+        @RequestParam(required = false) BigDecimal minPrice,
+        @RequestParam(required = false) BigDecimal maxPrice,
+        @RequestParam(required = false) Integer maxMilliseconds,
+        @PageableDefault(size = 20) Pageable pageable) {
+    return trackService.searchTracks(artist, genre, minPrice, maxPrice,
+            maxMilliseconds, pageable);
+}
 }
