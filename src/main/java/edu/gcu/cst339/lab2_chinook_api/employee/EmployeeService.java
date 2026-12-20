@@ -11,7 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Converts between {@link Employee} entities and {@link EmployeeDto} objects,
  * throws {@link EmployeeNotFoundException} for unknown IDs, and runs each
  * operation in a transaction. Create and update share one helper that copies
- * every editable field from the DTO to the entity.</p>
+ * every editable field from the DTO to the entity. It also returns the
+ * customer support workload report, which is calculated in the database.</p>
  */
 @Service
 class EmployeeService {
@@ -115,5 +116,17 @@ class EmployeeService {
         employee.setPhone(dto.phone());
         employee.setFax(dto.fax());
         employee.setEmail(dto.email());
+    }
+
+    /**
+     * Returns the customer support workload of every support representative,
+     * highest revenue first.
+     *
+     * @return one workload summary per representative with at least one
+     *         assigned customer
+     */
+    @Transactional(readOnly = true)
+    List<SupportRepWorkload> getSupportWorkload() {
+        return employeeRepository.findSupportWorkload();
     }
 }

@@ -13,11 +13,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 
 /**
- * REST controller that exposes CRUD operations for Chinook employees at
- * {@code /api/employees}.
+ * REST controller that exposes CRUD operations and the customer support
+ * workload report for Chinook employees at {@code /api/employees}.
  *
  * <p>All work is delegated to {@link EmployeeService}. Create and update
  * request bodies are validated with {@code @Valid}, and a missing employee ID
@@ -46,6 +48,26 @@ class EmployeeController {
     @GetMapping
     List<EmployeeDto> findAll() {
         return employeeService.findAll();
+    }
+
+    /**
+     * Handles {@code GET /api/employees/support-workload}.
+     *
+     * <p>Returns each support representative's assigned customer count,
+     * invoice count and total revenue, highest revenue first. The response
+     * contains no contact or personal details. The list is not paged because
+     * it has one entry per support representative.</p>
+     *
+     * @return one workload summary per support representative (HTTP 200)
+     */
+    @Operation(summary = "Report customer support workload",
+            description = "Returns each support representative with the number of assigned customers, "
+                    + "the number of invoices for those customers, and their total revenue, highest revenue first.")
+    @ApiResponse(responseCode = "200", description = "One entry per support representative")
+    @ApiResponse(responseCode = "401", description = "Not authenticated")
+    @GetMapping("/support-workload")
+    List<SupportRepWorkload> supportWorkload() {
+        return employeeService.getSupportWorkload();
     }
 
     /**
