@@ -14,7 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>Converts between {@link Artist} entities and {@link ArtistDto} objects,
  * throws {@link ArtistNotFoundException} for unknown IDs, and runs each
- * operation in a transaction.</p>
+ * operation in a transaction. It also returns the artist sales ranking, which
+ * is calculated in the database.</p>
  */
 @Service
 class ArtistService {
@@ -101,7 +102,7 @@ class ArtistService {
         artistRepository.deleteById(id);
     }
 
-        /**
+    /**
      * Returns one page of artists ranked by total sales revenue, highest first.
      *
      * <p>The ranking always sorts by revenue, so a client-supplied sort is

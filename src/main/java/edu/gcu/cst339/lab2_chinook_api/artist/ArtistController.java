@@ -22,8 +22,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 /**
- * REST controller that exposes CRUD operations for Chinook artists at
- * {@code /api/artists}.
+ * REST controller that exposes CRUD operations and the sales ranking report
+ * for Chinook artists at {@code /api/artists}.
  *
  * <p>All work is delegated to {@link ArtistService}. A missing artist ID results
  * in HTTP 404 through {@link ArtistNotFoundException}. Request bodies are not
@@ -54,7 +54,7 @@ class ArtistController {
         return artistService.findAll();
     }
 
-        /**
+    /**
      * Handles {@code GET /api/artists/sales-ranking}.
      *
      * <p>Returns artists ranked by total sales revenue, highest first. Paging
