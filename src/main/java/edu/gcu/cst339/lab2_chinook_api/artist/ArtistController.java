@@ -2,6 +2,10 @@ package edu.gcu.cst339.lab2_chinook_api.artist;
 
 import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -9,15 +13,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import org.springframework.web.bind.annotation.RequestBody;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 
 /**
- * REST controller that exposes CRUD operations for Chinook artists at
- * {@code /api/artists}.
+ * REST controller that exposes CRUD operations and the sales ranking report
+ * for Chinook artists at {@code /api/artists}.
  *
  * <p>All work is delegated to {@link ArtistService}. A missing artist ID results
  * in HTTP 404 through {@link ArtistNotFoundException}. Request bodies are not
@@ -46,6 +52,27 @@ class ArtistController {
     @GetMapping
     List<ArtistDto> findAll() {
         return artistService.findAll();
+    }
+
+    /**
+     * Handles {@code GET /api/artists/sales-ranking}.
+     *
+     * <p>Returns artists ranked by total sales revenue, highest first. Paging
+     * uses the standard {@code page} and {@code size} parameters; without them
+     * the first 20 artists are returned, and sizes above 100 are capped.</p>
+     *
+     * @param pageable the requested page, bound from the query string
+     * @return one page of artist sales summaries (HTTP 200)
+     */
+    @Operation(summary = "Rank artists by sales revenue",
+            description = "Returns artists with their total units sold and total revenue, highest revenue first. "
+                    + "Revenue uses the price paid on each invoice line. Supports page and size; sort is not supported.")
+    @ApiResponse(responseCode = "200", description = "One page of artists ranked by revenue")
+    @ApiResponse(responseCode = "400", description = "A sort parameter was supplied")
+    @ApiResponse(responseCode = "401", description = "Not authenticated")
+    @GetMapping("/sales-ranking")
+    Page<ArtistSalesSummary> salesRanking(@ParameterObject @PageableDefault(size = 20) Pageable pageable) {
+        return artistService.getSalesRanking(pageable);
     }
 
     /**

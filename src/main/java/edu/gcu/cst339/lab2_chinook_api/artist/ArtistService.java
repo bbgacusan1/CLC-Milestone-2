@@ -2,16 +2,20 @@ package edu.gcu.cst339.lab2_chinook_api.artist;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Business logic for Chinook artists.
  *
  * <p>Converts between {@link Artist} entities and {@link ArtistDto} objects,
  * throws {@link ArtistNotFoundException} for unknown IDs, and runs each
- * operation in a transaction.</p>
+ * operation in a transaction. It also returns the artist sales ranking, which
+ * is calculated in the database.</p>
  */
 @Service
 class ArtistService {
@@ -96,5 +100,26 @@ class ArtistService {
             throw new ArtistNotFoundException(id);
         }
         artistRepository.deleteById(id);
+    }
+
+    /**
+     * Returns one page of artists ranked by total sales revenue, highest first.
+     *
+     * <p>The ranking always sorts by revenue, so a client-supplied sort is
+     * rejected rather than silently ignored or combined with the query's own
+     * order.</p>
+     *
+     * @param pageable the requested page number and size
+     * @return one page of artist sales summaries, including the total number of
+     *         artists with sales
+     * @throws ResponseStatusException with HTTP 400 if a sort was requested
+     */
+    @Transactional(readOnly = true)
+    Page<ArtistSalesSummary> getSalesRanking(Pageable pageable) {
+        if (pageable.getSort().isSorted()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The sales ranking is always sorted by revenue; the sort parameter is not supported.");
+        }
+        return artistRepository.findSalesRanking(pageable);
     }
 }
