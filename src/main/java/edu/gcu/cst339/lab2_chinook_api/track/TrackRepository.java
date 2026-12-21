@@ -13,7 +13,7 @@ import org.springframework.data.repository.query.Param;
  * {@code Integer} track ID.
  *
  * <p>Spring generates the implementation at runtime. The inherited CRUD
- * methods support the track CRUD API, and {@link #searchSummaries(Pageable)}
+ *  methods support the track CRUD API, and {@code searchSummaries}
  * supports the catalog search.</p>
  */
 interface TrackRepository extends JpaRepository<Track, Integer> {
