@@ -1,7 +1,8 @@
 package edu.gcu.cst339.lab2_chinook_api.playlist;
 
 import java.util.List;
-
+ 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -121,7 +122,7 @@ public class PlaylistController {
     @GetMapping("/{id}/tracks")
     public ResponseEntity<PlaylistContents> getPlaylistTracks(
             @PathVariable Integer id,
-            @PageableDefault(size = 20) Pageable pageable) {
+            @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
         return playlistService.getPlaylistContents(id, pageable)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
