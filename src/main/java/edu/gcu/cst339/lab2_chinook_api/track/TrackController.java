@@ -3,7 +3,8 @@ package edu.gcu.cst339.lab2_chinook_api.track;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
-
+ 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -139,7 +140,7 @@ class TrackController {
         @RequestParam(required = false) BigDecimal minPrice,
         @RequestParam(required = false) BigDecimal maxPrice,
         @RequestParam(required = false) Integer maxMilliseconds,
-        @PageableDefault(size = 20) Pageable pageable) {
+        @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
     return trackService.searchTracks(artist, genre, minPrice, maxPrice,
             maxMilliseconds, pageable);
 }
